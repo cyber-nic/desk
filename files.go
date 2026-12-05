@@ -8,12 +8,18 @@ import (
 	"strings"
 )
 
-func writeSkill() (string, error) {
-	dir := filepath.Join(".agents", "skills")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+func writeSkill(global bool) (string, error) {
+	path := filepath.Join(".agents", "skills", "desk.md")
+	if global {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("find home directory: %w", err)
+		}
+		path = filepath.Join(home, ".agents", "skills", "desk", "SKILL.md")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, "desk.md")
 	return path, os.WriteFile(path, []byte(skillMarkdown), 0o644)
 }
 

@@ -13,6 +13,7 @@ var skillMarkdown string
 const usage = `Usage
   git desk init      Set up your personal planning worktree
   git desk skill     Write .agents/skills/desk.md in the current directory
+  git desk skill -g  Write ~/.agents/skills/desk/SKILL.md
   git desk skill.md  Print the Markdown usage guide
   git desk help      Show this help
   git desk -h        Show this help
@@ -32,8 +33,8 @@ func run(args []string, out io.Writer) error {
 		return err
 	case len(args) == 1 && args[0] == "init":
 		return initDesk(out)
-	case len(args) == 1 && args[0] == "skill":
-		path, err := writeSkill()
+	case len(args) == 1 && args[0] == "skill", len(args) == 2 && args[0] == "skill" && args[1] == "-g":
+		path, err := writeSkill(len(args) == 2)
 		if err != nil {
 			return err
 		}

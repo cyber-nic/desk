@@ -347,6 +347,26 @@ func TestDesk(t *testing.T) {
 		desk(t, dir, "", "skill")
 		requireEqual(t, readFile(t, filepath.Join(dir, path)), want)
 	})
+
+	t.Run("installs the embedded skill in the user home directory", func(t *testing.T) {
+		home, dir := t.TempDir(), t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv("USERPROFILE", home)
+		path := filepath.Join(home, ".agents", "skills", "desk", "SKILL.md")
+		cmd := exec.Command(bin, "skill", "-g")
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git-desk skill -g: %v\n%s", err, out)
+		}
+		requireContains(t, string(out), path)
+		want := readFile(t, "SKILL.md")
+		requireEqual(t, readFile(t, path), want)
+		requireContains(t, desk(t, dir, "", "skill", "-g"), path)
+		if _, err := os.Stat(filepath.Join(dir, ".agents")); !os.IsNotExist(err) {
+			t.Fatalf("global install should leave the current directory alone, got %v", err)
+		}
+	})
 }
 
 func configureIdentity(t *testing.T, repo string) {

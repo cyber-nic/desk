@@ -34,6 +34,7 @@ When needed, `init` adds `_desk/` to the host `.gitignore` and leaves the edit f
 
 Run `git desk -h` or `git desk help` for command-line help.
 Run `git desk skill.md` to print the embedded [Markdown usage guide](SKILL.md), or `git desk skill` to write it to `.agents/skills/desk.md` in the current directory.
+Run `git desk skill -g` to install it at `~/.agents/skills/desk/SKILL.md`.
 
 ## Test
 
