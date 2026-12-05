@@ -12,18 +12,7 @@ import (
 func git(dir string, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	for _, env := range cmd.Environ() {
-		key, _, _ := strings.Cut(env, "=")
-		// Let Git discover the repo and index from dir, even when the
-		// parent Git command pointed at a different working tree.
-		switch strings.ToUpper(key) {
-		case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
-			"GIT_PREFIX", "GIT_IMPLICIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",
-			"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE":
-			continue
-		}
-		cmd.Env = append(cmd.Env, env)
-	}
+	cmd.Env = worktreeEnvironment(cmd.Environ())
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -38,6 +27,22 @@ func git(dir string, args ...string) (string, error) {
 		return "", fmt.Errorf("git %s: %s (%w)", args[0], detail, err)
 	}
 	return "", fmt.Errorf("git %s: %w", args[0], err)
+}
+
+func worktreeEnvironment(env []string) []string {
+	filtered := env[:0]
+	for _, entry := range env {
+		key, _, _ := strings.Cut(entry, "=")
+		// Let Git discover the repository and index from the working directory.
+		switch strings.ToUpper(key) {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+			"GIT_PREFIX", "GIT_IMPLICIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",
+			"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE":
+			continue
+		}
+		filtered = append(filtered, entry)
+	}
+	return filtered
 }
 
 func exitCodeIs(err error, code int) bool {

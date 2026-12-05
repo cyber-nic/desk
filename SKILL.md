@@ -17,6 +17,8 @@ If initialization adds `_desk/` to the host `.gitignore`, review that edit in th
 
 ## Work with the backlog
 
+Run `git desk go` to open a shell at the desk worktree root. Type `exit` to return to your original shell.
+
 Keep epic, feature, and story files in the corresponding directories under `_desk/backlog/`. Use ordinary Git commands from the desk for planning changes. From the host repository root, use `git -C _desk status` to inspect the desk or `git -C _desk diff` to review unstaged changes. If asked to publish a new desk branch, run `git -C _desk push -u origin HEAD` from the host repository root.
 
 Use `git desk help` or `git desk -h` for the command list. Use `git desk skill.md` to print this guide or `git desk skill` to write it to `.agents/skills/desk.md` in the current directory.

@@ -310,6 +310,40 @@ func TestDesk(t *testing.T) {
 		dir := t.TempDir()
 		requireContains(t, desk(t, dir, "", "-h"), "git desk init")
 		requireContains(t, desk(t, dir, "", "help"), "git desk init")
+		requireContains(t, desk(t, dir, "", "help"), "git desk go")
+	})
+
+	t.Run("opens a shell at the desk from any worktree subdirectory", func(t *testing.T) {
+		repo := newRepo(t)
+		desk(t, repo, "", "init")
+		path := filepath.Join(repo, "_desk")
+		want := mustGit(t, path, "rev-parse", "--show-toplevel")
+		input := "git rev-parse --show-toplevel\nexit\n"
+		if runtime.GOOS == "windows" {
+			t.Setenv("COMSPEC", "cmd.exe")
+			input = strings.ReplaceAll(input, "\n", "\r\n")
+		} else {
+			t.Setenv("SHELL", "/bin/sh")
+		}
+		subdir := filepath.Join(repo, "code directory")
+		if err := os.Mkdir(subdir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, dir := range []string{repo, subdir, filepath.Join(path, "backlog")} {
+			requireContains(t, desk(t, dir, input, "go"), want)
+		}
+	})
+
+	t.Run("go requires an existing desk worktree", func(t *testing.T) {
+		repo := newRepo(t)
+		if err := os.Mkdir(filepath.Join(repo, "_desk"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		out, err := runDesk(repo, "", "go")
+		if err == nil {
+			t.Fatalf("expected go to fail without a worktree, got %q", out)
+		}
+		requireContains(t, out, "git desk init")
 	})
 
 	t.Run("prints the embedded skill from outside the source checkout", func(t *testing.T) {

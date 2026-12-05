@@ -30,6 +30,8 @@ The branch name comes from `user.name`. For example, Sam Rivera gets `_desk_sam_
 
 If the branch already exists locally or on `origin`, `init` checks it out with its history. Run `init` again with the same Git user name to restore the worktree after deleting its folder.
 
+Run `git desk go` to open a shell in `_desk/`. Type `exit` to return to your original shell.
+
 When needed, `init` adds `_desk/` to the host `.gitignore` and leaves the edit for you to review and commit. Create and commit your planning files from inside `_desk/`. To publish a new planning branch to `origin`, run `git push -u origin HEAD` from that folder.
 
 Run `git desk -h` or `git desk help` for command-line help.

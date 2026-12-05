@@ -14,9 +14,9 @@ import (
 const deskFolder = "_desk"
 
 func initDesk(out io.Writer) error {
-	root, err := git("", "rev-parse", "--show-toplevel")
+	root, err := repositoryRoot()
 	if err != nil {
-		return fmt.Errorf("run from a Git repository with a working tree: %w", err)
+		return err
 	}
 
 	branch, err := configuredBranch(root)
@@ -39,14 +39,7 @@ func initDesk(out io.Writer) error {
 		}
 		return err
 	}
-	// Running init from within the desk is equivalent to running it from
-	// the host. The parent must belong to the same repository.
-	if filepath.Base(root) == deskFolder {
-		parent := filepath.Dir(root)
-		if host := findWorktree(worktrees, parent); host != nil && !host.prunable {
-			root = parent
-		}
-	}
+	root = deskHostRoot(root, worktrees)
 	path := filepath.Join(root, deskFolder)
 	current := findWorktree(worktrees, path)
 	ref := "refs/heads/" + branch
@@ -107,6 +100,25 @@ func initDesk(out io.Writer) error {
 		fmt.Fprintf(out, "Review the %s/ rule added to the host .gitignore.\n", deskFolder)
 	}
 	return nil
+}
+
+func repositoryRoot() (string, error) {
+	root, err := git("", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", fmt.Errorf("run from a Git repository with a working tree: %w", err)
+	}
+	return root, nil
+}
+
+func deskHostRoot(root string, worktrees []worktree) string {
+	// Inside the desk, use its parent if it belongs to the same repository.
+	if filepath.Base(root) == deskFolder {
+		parent := filepath.Dir(root)
+		if host := findWorktree(worktrees, parent); host != nil && !host.prunable {
+			return parent
+		}
+	}
+	return root
 }
 
 func configuredBranch(root string) (string, error) {
