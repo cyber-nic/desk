@@ -10,6 +10,12 @@ import (
 //go:embed SKILL.md
 var skillMarkdown string
 
+//go:embed templates/README.md
+var readmeTemplate string
+
+//go:embed templates/PRINCIPLES.md
+var principlesTemplate string
+
 const usage = `Usage
   git desk init      Set up your personal planning worktree
   git desk go        Open a shell in the desk worktree

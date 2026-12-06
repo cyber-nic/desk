@@ -74,7 +74,7 @@ func TestDesk(t *testing.T) {
 		firstCommit := mustGit(t, worktree, "rev-parse", "HEAD")
 		requireEqual(t, mustGit(t, worktree, "rev-list", "--count", "HEAD"), "1")
 		requireEqual(t, mustGit(t, worktree, "ls-tree", "-r", "--name-only", "HEAD"),
-			"backlog/epics/.gitkeep\nbacklog/features/.gitkeep\nbacklog/stories/.gitkeep")
+			"README.md\nbacklog/epics/.gitkeep\nbacklog/features/.gitkeep\nbacklog/stories/.gitkeep\nskills/PRINCIPLES.md")
 		requireContains(t, mustGit(t, repo, "branch"), "+ "+defaultBranch)
 		requireEqual(t, mustGit(t, repo, "status", "--porcelain"), "")
 		requireEqual(t, readFile(t, filepath.Join(repo, ".gitignore")), "/_desk/\n")
@@ -91,6 +91,35 @@ func TestDesk(t *testing.T) {
 		requireEqual(t, mustGit(t, worktree, "rev-parse", "HEAD"), firstCommit)
 		requireEqual(t, mustGit(t, repo, "rev-parse", "HEAD"), hostHead)
 		requireEqual(t, mustGit(t, repo, "status", "--porcelain"), "")
+	})
+
+	t.Run("adds missing scaffold files to an existing desk without overwriting", func(t *testing.T) {
+		repo := newRepo(t)
+		desk(t, repo, "", "init")
+		worktree := filepath.Join(repo, "_desk")
+		writeFile(t, filepath.Join(worktree, "README.md"), "my conventions\n")
+		mustGit(t, worktree, "add", "README.md")
+		mustGit(t, worktree, "commit", "-m", "Own the README")
+		mustGit(t, worktree, "rm", "-q", "skills/PRINCIPLES.md")
+		mustGit(t, worktree, "commit", "-m", "Drop principles")
+		before := mustGit(t, worktree, "rev-list", "--count", "HEAD")
+		after := map[string]string{"3": "4"}[before]
+
+		out := desk(t, repo, "", "init")
+		requireContains(t, out, "already set up")
+		requireContains(t, out, "Added _desk/skills/PRINCIPLES.md")
+		if strings.Contains(out, "README.md") {
+			t.Fatalf("README.md was reported but already existed: %q", out)
+		}
+		requireEqual(t, readFile(t, filepath.Join(worktree, "README.md")), "my conventions\n")
+		requireEqual(t, mustGit(t, worktree, "rev-list", "--count", "HEAD"), after)
+		requireEqual(t, mustGit(t, worktree, "status", "--porcelain"), "")
+
+		out = desk(t, repo, "", "init")
+		if strings.Contains(out, "Added") {
+			t.Fatalf("second run added files: %q", out)
+		}
+		requireEqual(t, mustGit(t, worktree, "rev-list", "--count", "HEAD"), after)
 	})
 
 	t.Run("updates the host ignore file without staging it", func(t *testing.T) {
@@ -272,7 +301,7 @@ func TestDesk(t *testing.T) {
 		mustGit(t, repo, "config", "commit.gpgsign", "false")
 		desk(t, repo, "", "init")
 		requireEqual(t, mustGit(t, worktree, "ls-tree", "-r", "--name-only", "HEAD"),
-			"backlog/epics/.gitkeep\nbacklog/features/.gitkeep\nbacklog/stories/.gitkeep")
+			"README.md\nbacklog/epics/.gitkeep\nbacklog/features/.gitkeep\nbacklog/stories/.gitkeep\nskills/PRINCIPLES.md")
 		requireEqual(t, mustGit(t, worktree, "diff", "--cached", "--name-only"), "draft.md")
 	})
 

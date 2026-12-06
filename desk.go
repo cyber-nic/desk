@@ -85,16 +85,22 @@ func initDesk(out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	message := "Complete desk scaffold"
 	if !committed {
-		if err := commitBacklog(path, ref); err != nil {
-			return err
-		}
+		message = "Initialize planning backlog"
+	}
+	added, err := ensureScaffold(path, ref, message)
+	if err != nil {
+		return err
 	}
 	if current != nil && committed {
 		fmt.Fprintf(out, "Desk already set up on %s in %s/\n", branch, deskFolder)
 	} else {
 		fmt.Fprintf(out, "Desk ready on %s in %s/\n", branch, deskFolder)
 		fmt.Fprintf(out, "Open %s to start planning in backlog/.\n", path)
+	}
+	for _, name := range added {
+		fmt.Fprintf(out, "Added %s/%s\n", deskFolder, name)
 	}
 	if ignoreChanged {
 		fmt.Fprintf(out, "Review the %s/ rule added to the host .gitignore.\n", deskFolder)

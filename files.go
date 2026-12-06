@@ -80,37 +80,124 @@ func ensureIgnored(root string) (bool, error) {
 	return true, nil
 }
 
-func commitBacklog(path, ref string) error {
+// scaffoldFile is a file init keeps in the desk. Content is empty for
+// .gitkeep placeholders, which only exist to keep an empty folder in Git.
+type scaffoldFile struct {
+	name    string
+	content string
+}
+
+func scaffold() []scaffoldFile {
+	return []scaffoldFile{
+		{"README.md", readmeTemplate},
+		{"skills/PRINCIPLES.md", principlesTemplate},
+		{"backlog/epics/.gitkeep", ""},
+		{"backlog/features/.gitkeep", ""},
+		{"backlog/stories/.gitkeep", ""},
+	}
+}
+
+// ensureScaffold creates the scaffold files that are missing from the desk
+// worktree and commits them. It never overwrites a file that exists. It
+// returns the files it committed, as slash-separated paths.
+func ensureScaffold(path, ref string, message string) ([]string, error) {
 	head, err := git(path, "symbolic-ref", "HEAD")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if head != ref {
-		return fmt.Errorf("worktree at %s switched branches during setup", path)
-	}
-	if err := ensureDirectory(filepath.Join(path, "backlog")); err != nil {
-		return err
+		return nil, fmt.Errorf("worktree at %s switched branches during setup", path)
 	}
 	var files []string
-	for _, kind := range []string{"epics", "features", "stories"} {
-		dir := filepath.Join("backlog", kind)
-		if err := ensureDirectory(filepath.Join(path, dir)); err != nil {
-			return err
+	for _, f := range scaffold() {
+		full := filepath.Join(path, filepath.FromSlash(f.name))
+		if filepath.Base(f.name) == ".gitkeep" {
+			// A folder that holds items no longer needs its placeholder.
+			if busy, err := hasOtherEntries(filepath.Dir(full)); err != nil || busy {
+				if err != nil {
+					return nil, err
+				}
+				continue
+			}
 		}
-		name := filepath.Join(dir, ".gitkeep")
-		if err := createPlaceholder(filepath.Join(path, name)); err != nil {
-			return err
+		if err := ensureDirectories(path, filepath.Dir(full)); err != nil {
+			return nil, err
 		}
-		files = append(files, filepath.ToSlash(name))
+		created, err := createFile(full, f.content)
+		if err != nil {
+			return nil, err
+		}
+		if created {
+			files = append(files, f.name)
+			continue
+		}
+		// Retry after a failed commit: pick up an untouched file that never
+		// got committed, but leave anything the owner wrote alone.
+		if existing, err := os.ReadFile(full); err == nil && string(existing) == f.content {
+			files = append(files, f.name)
+		}
+	}
+	if len(files) == 0 {
+		return nil, nil
 	}
 
 	if _, err := git(path, append([]string{"add", "-f", "--"}, files...)...); err != nil {
+		return nil, err
+	}
+	staged, err := git(path, append([]string{"diff", "--cached", "--name-only", "-z", "--"}, files...)...)
+	if err != nil {
+		return nil, err
+	}
+	var committed []string
+	for _, name := range strings.Split(staged, "\x00") {
+		if name != "" {
+			committed = append(committed, name)
+		}
+	}
+	if len(committed) == 0 {
+		return nil, nil
+	}
+	// Restrict the commit to the scaffold, including when retrying after
+	// a failed commit and someone has staged other planning files.
+	if _, err := git(path, append([]string{"commit", "-m", message, "--"}, committed...)...); err != nil {
+		return nil, err
+	}
+	return committed, nil
+}
+
+func hasOtherEntries(dir string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		if e.Name() != ".gitkeep" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// ensureDirectories creates dir and any missing parents below root.
+func ensureDirectories(root, dir string) error {
+	rel, err := filepath.Rel(root, dir)
+	if err != nil {
 		return err
 	}
-	// Restrict the commit to the layout, including when retrying after
-	// a failed commit and someone has staged other planning files.
-	_, err = git(path, append([]string{"commit", "-m", "Initialize planning backlog", "--"}, files...)...)
-	return err
+	current := root
+	for _, part := range strings.Split(rel, string(filepath.Separator)) {
+		if part == "." {
+			continue
+		}
+		current = filepath.Join(current, part)
+		if err := ensureDirectory(current); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func ensureDirectory(path string) error {
@@ -127,20 +214,23 @@ func ensureDirectory(path string) error {
 	return nil
 }
 
-func createPlaceholder(path string) error {
+// createFile writes content to a new file and reports whether it did. An
+// existing regular file is left untouched.
+func createFile(path, content string) (bool, error) {
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err == nil {
-		return file.Close()
+		_, writeErr := file.WriteString(content)
+		return true, errors.Join(writeErr, file.Close())
 	}
 	if !errors.Is(err, os.ErrExist) {
-		return err
+		return false, err
 	}
 	info, err := os.Lstat(path)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("%s must be a regular file", path)
+		return false, fmt.Errorf("%s must be a regular file", path)
 	}
-	return nil
+	return false, nil
 }
