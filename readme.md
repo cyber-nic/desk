@@ -6,7 +6,7 @@ Keep your planning backlog in a Git worktree at `_desk/` inside your repository.
 
 Build from this checkout with Go 1.22 or newer, then put the executable on your `PATH`.
 
-`make build` writes `build/git-desk`. `make deploy` builds and installs it in `/home/ndelorme/go/bin`. Override the install directory with `make deploy BINDIR="$HOME/.local/bin"`.
+`make build` writes `build/git-desk`. `make install` builds it and installs it where `go install` would (`$GOBIN`, or `$GOPATH/bin` if unset). Override the install directory with `make install BINDIR="$HOME/.local/bin"`.
 
 You can also build directly with Go.
 

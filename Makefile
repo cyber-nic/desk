@@ -1,8 +1,9 @@
 GO ?= go
-BINDIR ?= /home/ndelorme/go/bin
+# Install where `go install` would: $GOBIN if set, else $GOPATH/bin.
+BINDIR ?= $(or $(shell $(GO) env GOBIN),$(shell $(GO) env GOPATH)/bin)
 BINARY := build/git-desk
 
-.PHONY: build deploy
+.PHONY: build install
 
 build:
 	mkdir -p build
